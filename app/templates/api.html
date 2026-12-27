@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}API{% endblock %}
+{% block crumbs %}MedEnsemble / Ressources / API{% endblock %}
+{% block heading %}API de prédiction{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>Point d'accès</h2>
+  <p class="muted">Envoyez les données d'un patient en JSON. Les variables absentes sont traitées comme manquantes.</p>
+  <pre class="code"><span class="kw">POST</span> /api/predict/&lt;modèle&gt;
+Content-Type: application/json
+
+{"Glucose": 180, "BMI": 38, "Age": 50, "threshold": 0.5}</pre>
+  <p class="muted small">Réponse : <code>probability</code>, <code>decision</code>, <code>positive</code>,
+    <code>base_probability</code> et la liste <code>contributions</code> (SHAP), triée par importance.</p>
+  <pre class="code"># PowerShell
+Invoke-RestMethod -Uri http://127.0.0.1:5000/api/predict/D9 -Method Post `
+  -ContentType "application/json" -Body '{"Glucose":180,"BMI":38,"Age":50}'</pre>
+</section>
+
+<div class="section-head"><h2>Variables attendues</h2></div>
+<section class="model-grid">
+  {% for m in models %}
+  <article class="panel">
+    <div class="model-top"><span class="badge d-{{ m.dataset }}">{{ m.dataset }}</span><code>/api/predict/{{ m.dataset }}</code></div>
+    <h3>{{ m.title }}</h3>
+    <ul class="varlist">
+      {% for f in m.features %}<li><code>{{ f.name }}</code><span>{{ f.label }}</span></li>{% endfor %}
+    </ul>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ m.title }}{% endblock %}
+{% block crumbs %}MedEnsemble / Prédiction / {{ m.dataset }}{% endblock %}
+{% block heading %}{{ m.title }}{% endblock %}
+{% block topright %}
+  <span class="chip">AUC {{ "%.2f"|format(m.metrics.auc) }}</span>
+  <span class="chip">Rappel {{ "%.0f"|format(100 * m.metrics.recall) }} %</span>
+  <span class="chip">{{ m.n_patients }} patients</span>
+{% endblock %}
+{% block content %}
+<div class="predict">
+  <form method="post" class="panel form">
+    <div class="panel-head">
+      <h2>Dossier patient</h2>
+      <a class="link small" href="{{ url_for('predict_page', did=m.dataset) }}">Réinitialiser</a>
+    </div>
+    <p class="muted small">Valeurs proposées : médianes des patients. Une case vide est traitée comme manquante.</p>
+    <div class="fields">
+      {% for f in m.features %}
+      <label class="field">
+        <span>{{ f.label }}</span>
+        {% if f.kind == "choice" %}
+          <select name="{{ f.name }}">
+            {% for o in f.options %}
+            <option value="{{ o }}" {% if values.get(f.name)|string == o|string %}selected{% endif %}>{{ o }}</option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <input type="number" name="{{ f.name }}" step="{{ f.step }}" value="{{ values.get(f.name, '') }}"
+                 placeholder="{{ f.min }} – {{ f.max }}">
+        {% endif %}
+      </label>
+      {% endfor %}
+    </div>
+    <div class="threshold">
+      <div class="th-head"><span>Seuil de décision</span><output id="tval">{{ "%.2f"|format(threshold) }}</output></div>
+      <input type="range" name="threshold" min="0.1" max="0.9" step="0.05" value="{{ threshold }}"
+             oninput="document.getElementById('tval').value = Number(this.value).toFixed(2)">
+      <p class="muted tiny">Plus bas : plus de malades détectés, mais plus de fausses alertes.</p>
+    </div>
+    <button type="submit" class="btn wide">Analyser le patient</button>
+  </form>
+
+  <div class="results">
+    {% if errors %}
+      <div class="alert">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>
+    {% elif result %}
+      {% set p = result.probability %}
+      {% set level = "Élevé" if p >= 0.6 else ("Modéré" if p >= 0.3 else "Faible") %}
+      {% set tone = "high" if p >= 0.6 else ("mid" if p >= 0.3 else "low") %}
+      <section class="panel risk">
+        <div class="gauge-wrap">
+          {% set L = 314.16 %}
+          {% set a = 3.14159 * (1 - result.threshold) %}
+          <svg viewBox="0 0 240 140" class="gauge">
+            <path d="M20 120 A100 100 0 0 1 220 120" class="g-track"/>
+            <path d="M20 120 A100 100 0 0 1 220 120" class="g-val {{ tone }}"
+                  stroke-dasharray="{{ p * L }} {{ L }}"/>
+            <line x1="{{ 120 + 84 * cos_a(a) }}" y1="{{ 120 - 84 * sin_a(a) }}"
+                  x2="{{ 120 + 116 * cos_a(a) }}" y2="{{ 120 - 116 * sin_a(a) }}" class="g-th"/>
+            <text x="120" y="104" class="g-num">{{ "%.0f"|format(100 * p) }}%</text>
+            <text x="120" y="128" class="g-cap">probabilité estimée</text>
+          </svg>
+        </div>
+        <div class="risk-info">
+          <span class="level {{ tone }}">Risque {{ level|lower }}</span>
+          <h2 class="verdict">{{ result.decision }}</h2>
+          <div class="mini">
+            <div><p>Seuil</p><b>{{ "%.0f"|format(100 * result.threshold) }} %</b></div>
+            <div><p>Probabilité de base</p><b>{{ "%.0f"|format(100 * result.base_probability) }} %</b></div>
+            <div><p>Décision</p><b class="{{ 'up' if result.positive else 'down' }}">{{ "Positif" if result.positive else "Négatif" }}</b></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Pourquoi cette prédiction ?</h2>
+          <div class="legend"><span><i class="up-bg"></i>vers la maladie</span><span><i class="down-bg"></i>vers « non malade »</span></div>
+        </div>
+        <p class="muted small">Contribution SHAP de chaque variable, en points de probabilité, à partir de
+          {{ "%.0f"|format(100 * result.base_probability) }} %.</p>
+        <div class="shap">
+          {% for c in result.contributions[:10] %}
+          {% set w = 50 * (c.contribution|abs) / max_abs %}
+          <div class="s-row">
+            <span class="s-lab">{{ c.label }}<em>{{ c.value if c.value is not none else "manquante" }}</em></span>
+            <div class="s-axis">
+              {% if c.contribution < 0 %}
+                <div class="s-bar down-bg" style="right:50%;width:{{ w }}%"></div>
+              {% else %}
+                <div class="s-bar up-bg" style="left:50%;width:{{ w }}%"></div>
+              {% endif %}
+            </div>
+            <b class="s-val {{ 'up' if c.contribution > 0 else 'down' }}">{{ "%+.1f"|format(100 * c.contribution) }}</b>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="muted tiny">Une contribution explique le modèle, pas la cause de la maladie.</p>
+      </section>
+    {% else %}
+      <section class="panel empty">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+        <h2>Aucune analyse pour l'instant</h2>
+        <p class="muted">Complétez le dossier patient puis cliquez sur « Analyser le patient ».<br>
+          Le risque et son explication s'afficheront ici.</p>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

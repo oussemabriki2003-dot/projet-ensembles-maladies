@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}À propos{% endblock %}
+{% block crumbs %}MedEnsemble / Ressources / À propos{% endblock %}
+{% block heading %}À propos du projet{% endblock %}
+{% block content %}
+<div class="two">
+  <section class="panel">
+    <h2>Origine</h2>
+    <p>MedEnsemble est le prototype de déploiement de notre projet de Machine Learning : la reproduction de
+      Mahajan et al. (2024), <em>A comparative evaluation of machine learning ensemble approaches for disease
+      prediction using multiple datasets</em>, Health and Technology 14:597–613.</p>
+    <p>Nous avons comparé 15 méthodes d'ensemble sur 16 datasets. Extra Trees obtient le meilleur rang moyen et
+      reste statistiquement à égalité avec les meilleurs stackings, tout en étant bien plus léger : c'est le modèle
+      déployé ici.</p>
+  </section>
+  <section class="panel">
+    <h2>Limites d'usage</h2>
+    <ul class="checks">
+      <li>Modèles entraînés sur des datasets publics, sans validation clinique.</li>
+      <li>Une contribution SHAP explique le modèle, pas la cause de la maladie.</li>
+      <li>Insuffisance cardiaque : la durée de suivi est exclue, car inconnue en consultation.</li>
+      <li>Diabète : les zéros impossibles (glycémie, IMC…) sont traités comme valeurs manquantes.</li>
+    </ul>
+    <p class="alert soft">Outil d'aide à la décision : il ne remplace pas l'avis d'un médecin.</p>
+  </section>
+</div>
+{% endblock %}

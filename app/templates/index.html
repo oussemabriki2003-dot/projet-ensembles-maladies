@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+{% if not models %}
+  <div class="alert">Aucun modèle disponible. Lancez d'abord <code>python train_models.py</code>.</div>
+{% endif %}
+
+<section class="kpis">
+  <div class="kpi"><p class="kpi-label">Modèles déployés</p><p class="kpi-value">{{ summary.n_models }}</p><p class="kpi-sub">cœur, diabète, rein</p></div>
+  <div class="kpi"><p class="kpi-label">Patients d'entraînement</p><p class="kpi-value">{{ "{:,}".format(summary.n_patients).replace(",", " ") }}</p><p class="kpi-sub">datasets publics Kaggle / UCI</p></div>
+  <div class="kpi"><p class="kpi-label">AUC moyenne</p><p class="kpi-value">{{ "%.2f"|format(summary.mean_auc) }}</p><p class="kpi-sub">validation croisée à 5 plis</p></div>
+  <div class="kpi"><p class="kpi-label">Rappel moyen</p><p class="kpi-value">{{ "%.0f"|format(100 * summary.mean_recall) }} %</p><p class="kpi-sub">part des malades détectés</p></div>
+</section>
+
+<div class="section-head">
+  <h2>Modèles disponibles</h2>
+  <p class="muted">Scores mesurés sur des patients que le modèle n'a pas vus.</p>
+</div>
+
+<section class="model-grid">
+  {% for m in models %}
+  <article class="panel model">
+    <div class="model-top">
+      <span class="badge d-{{ m.dataset }}">{{ m.dataset }}</span>
+      <span class="muted small">{{ m.n_patients }} patients</span>
+    </div>
+    <h3>{{ m.title }}</h3>
+    <p class="muted small">{{ m.name }}</p>
+    <div class="bars">
+      {% for key, lab in [("accuracy", "Accuracy"), ("recall", "Rappel"), ("f1", "F1"), ("auc", "AUC")] %}
+      <div class="bar-row">
+        <span>{{ lab }}</span>
+        <div class="track"><div class="fill" style="width: {{ 100 * m.metrics[key] }}%"></div></div>
+        <b>{{ "%.0f"|format(100 * m.metrics[key]) }} %</b>
+      </div>
+      {% endfor %}
+    </div>
+    <a class="btn" href="{{ url_for('predict_page', did=m.dataset) }}">Nouvelle prédiction</a>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="panel pipeline">
+  <h2>Comment le score est calculé</h2>
+  <ol class="steps">
+    <li><b>Imputation</b><span>médiane ou valeur la plus fréquente</span></li>
+    <li><b>Mise à l'échelle</b><span>Min-Max vers [0, 1]</span></li>
+    <li><b>Rééquilibrage</b><span>SMOTE à l'entraînement</span></li>
+    <li><b>Extra Trees</b><span>réglé sur le F1</span></li>
+    <li><b>Explication</b><span>valeurs SHAP par patient</span></li>
+  </ol>
+</section>
+{% endblock %}

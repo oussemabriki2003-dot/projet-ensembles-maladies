@@ -1,0 +1,7 @@
+data/
+results/
+app/models/
+__pycache__/
+.ipynb_checkpoints/
+kaggle.json
+*.joblib
